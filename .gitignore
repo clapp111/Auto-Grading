@@ -1,0 +1,12 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+
+# GitHub Actions: CI/CD 워크플로는 로컬에만 두고 추적하지 않음 (배포 재개 시 이 줄들 삭제)
+.github/workflows/ci.yml
+.github/workflows/cd-dev.yml
+.github/workflows/cd-prod.yml

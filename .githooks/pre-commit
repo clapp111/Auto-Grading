@@ -1,0 +1,21 @@
+#!/bin/sh
+# 모노레포 공통 pre-commit — 스테이징된 파일 위치에 따라 각 프로젝트의 검사를 실행한다.
+#   server/*.py → server/scripts/pre-commit (black + ruff)
+#   web/**      → web 의 lint-staged (oxlint + prettier)
+# 활성화: git config core.hooksPath .githooks  (server/scripts/setup.sh 또는 web 의 npm install 이 설정)
+set -e
+
+ROOT=$(git rev-parse --show-toplevel)
+cd "$ROOT"
+
+if git diff --cached --name-only --diff-filter=ACM -- 'server/*.py' | grep -q .; then
+    sh server/scripts/pre-commit
+fi
+
+if git diff --cached --name-only --diff-filter=ACM -- 'web/' | grep -q .; then
+    if [ -d web/node_modules ]; then
+        (cd web && npx lint-staged)
+    else
+        echo "[pre-commit] web/node_modules 없음 — web 검사 건너뜀 (cd web && npm install 필요)"
+    fi
+fi

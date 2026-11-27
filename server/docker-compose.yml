@@ -1,3 +1,6 @@
+# 디렉터리 이름(server/)과 무관하게 기존 볼륨(auto-grading-server_*)을 계속 쓰도록 프로젝트 이름 고정
+name: auto-grading-server
+
 services:
   app:
     container_name: auto-grading-app
@@ -6,6 +9,26 @@ services:
     restart: unless-stopped
     ports:
       - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/autograding
+      SECRET_KEY: ${SECRET_KEY:-local-development-secret}
+      CELERY_BROKER_URL: redis://redis:6379/0
+      CELERY_RESULT_BACKEND: redis://redis:6379/0
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  # OCR·루브릭 추천·채점 등 비동기 Job 처리 (없으면 Job이 PENDING에서 멈춤)
+  worker:
+    container_name: auto-grading-worker
+    build:
+      context: .
+    restart: unless-stopped
+    command: celery -A app.workers.tasks worker --loglevel=info --concurrency 1
     env_file:
       - .env
     environment:
