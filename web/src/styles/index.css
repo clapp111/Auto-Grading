@@ -1,0 +1,55 @@
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap");
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  @media print {
+    * {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  }
+
+  body {
+    margin: 0;
+    font-family: "Pretendard Variable", Pretendard, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: #15171d;
+    background: #f7f8fa;
+    min-width: 1280px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #d4d7dd;
+    border-radius: 6px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+}
+
+/* Monaco Editor: read-only 알림 컨테이너 완전히 숨김 */
+.monaco-editor .monaco-editor-overlaymessage {
+  display: none !important;
+}
+
+/* Monaco Editor: 라인 번호 왼쪽 여백 */
+.monaco-editor .line-numbers {
+  padding-left: 21px !important;
+}
+
+/* Monaco Editor: 코드 본문 왼쪽 여백 */
+.monaco-editor .view-lines {
+  padding-left: 15px !important;
+}
