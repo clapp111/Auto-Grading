@@ -7,6 +7,11 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 180
     ALGORITHM: str = "HS256"
 
+    # Keycloak(SSO). KEYCLOAK_ISSUER가 비어 있으면 Keycloak 토큰을 받지 않고 자체 발급 토큰만 검증한다.
+    KEYCLOAK_ISSUER: str = ""
+    KEYCLOAK_JWKS_URL: str = ""
+    KEYCLOAK_CLIENT_ID: str = "grading-web"
+
     S3_BUCKET: str = ""
     S3_REGION: str = ""
     AWS_ACCESS_KEY_ID: str = ""

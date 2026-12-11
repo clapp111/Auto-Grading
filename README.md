@@ -55,9 +55,11 @@ auto-grading/
 ```powershell
 cd server
 cp .env.example .env          # S3·OCR·Claude API 키 등 입력
-docker compose up -d --build  # 앱, 워커, PostgreSQL, Redis, 모니터링 스택 기동
+docker compose up -d --build  # 앱, 워커, PostgreSQL, Redis 기동
 docker compose exec app alembic upgrade head   # DB 마이그레이션
 ```
+
+모니터링(Prometheus·Loki·Alloy·Grafana)은 기본으로 띄우지 않습니다. 필요하면 `docker compose --profile monitoring up -d`로 함께 띄웁니다.
 
 > `STORAGE_BACKEND=local`은 업로드를 지원하지 않는 스텁입니다. 파일 업로드를 사용하려면 `.env`에 S3 설정이 필요합니다.
 
@@ -70,6 +72,20 @@ cp .env.example .env.local
 npm run dev
 ```
 
+### 3. 로그인 (Keycloak SSO)
+
+로그인은 [Visafe](https://github.com/clapp111/Visafe)와 함께 쓰는 Keycloak(SSO)으로 합니다. Keycloak은 Visafe `backend/compose.yaml`에 있습니다.
+
+```powershell
+cd ..\Visafe\backend
+docker compose up -d keycloak  # http://localhost:8180, realm sso-demo
+```
+
+- 웹의 로그인 버튼을 누르면 Keycloak 로그인 화면으로 이동합니다. 계정은 Visafe 데모 계정(`employer@demo.visafe.test` 등, 비밀번호 `visafe-demo-1234`)과 같습니다.
+- Visafe에 이미 로그인했다면 다시 입력하지 않고 바로 들어갑니다. 한쪽에서 로그아웃하면 다른 쪽도 로그아웃됩니다.
+- 서버는 발급자가 Keycloak인 토큰을 공개키(JWKS, RS256)로 검증하고 `azp`가 `grading-web`인지 확인합니다. 처음 들어온 이메일은 회원으로 새로 만듭니다(소속 역할 기본값 TEACHER).
+- 로컬 `docker-compose.yml`은 Keycloak 주소 기본값을 넣습니다. 컨테이너 안에서는 공개키를 `host.docker.internal:8180`에서 받습니다.
+
 ### 접속 주소
 
 | 서비스 | 주소 |
@@ -78,8 +94,9 @@ npm run dev
 | API | http://localhost:8000 |
 | Swagger UI | http://localhost:8000/docs |
 | Health check | http://localhost:8000/health |
-| Grafana | http://localhost:3000 (admin) |
-| Prometheus | http://localhost:9090 |
+| Keycloak | http://localhost:8180 (관리 콘솔 admin) |
+| Grafana | http://localhost:3000 (admin, `--profile monitoring`) |
+| Prometheus | http://localhost:9090 (`--profile monitoring`) |
 
 ## 명령어 정리
 
@@ -87,7 +104,8 @@ npm run dev
 
 | 명령어 | 설명 |
 |---|---|
-| `docker compose up -d --build` | 전체 스택 빌드 및 기동 |
+| `docker compose up -d --build` | 앱·워커·DB·Redis 빌드 및 기동 |
+| `docker compose --profile monitoring up -d` | 모니터링 스택까지 기동 |
 | `docker compose down` | 전체 스택 중지 (DB 데이터는 볼륨에 유지) |
 | `docker compose logs -f app` | API 로그 확인 |
 | `docker compose logs -f worker` | Celery 워커 로그 확인 |

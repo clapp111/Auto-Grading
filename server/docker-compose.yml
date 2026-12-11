@@ -16,6 +16,11 @@ services:
       SECRET_KEY: ${SECRET_KEY:-local-development-secret}
       CELERY_BROKER_URL: redis://redis:6379/0
       CELERY_RESULT_BACKEND: redis://redis:6379/0
+      # Keycloak(SSO, Visafe backend/compose.yaml). 토큰의 iss는 브라우저가 본 주소, 공개키는 컨테이너에서 호스트로 받는다.
+      KEYCLOAK_ISSUER: ${KEYCLOAK_ISSUER:-http://localhost:8180/realms/sso-demo}
+      KEYCLOAK_JWKS_URL: ${KEYCLOAK_JWKS_URL:-http://host.docker.internal:8180/realms/sso-demo/protocol/openid-connect/certs}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       db:
         condition: service_healthy
@@ -65,7 +70,9 @@ services:
     ports:
       - "6379:6379"
 
+  # 모니터링(prometheus·loki·alloy·grafana)은 기본으로 띄우지 않는다. 필요하면 docker compose --profile monitoring up -d
   prometheus:
+    profiles: ["monitoring"]
     container_name: auto-grading-prometheus
     image: prom/prometheus:v3.12.0
     restart: unless-stopped
@@ -76,6 +83,7 @@ services:
       - prometheus_data:/prometheus
 
   loki:
+    profiles: ["monitoring"]
     container_name: auto-grading-loki
     image: grafana/loki:3.7.4
     restart: unless-stopped
@@ -85,6 +93,7 @@ services:
       - loki_data:/loki
 
   alloy:
+    profiles: ["monitoring"]
     container_name: auto-grading-alloy
     image: grafana/alloy:v1.18.0
     restart: unless-stopped
@@ -97,6 +106,7 @@ services:
       - loki
 
   grafana:
+    profiles: ["monitoring"]
     container_name: auto-grading-grafana
     image: grafana/grafana:13.1.0
     restart: unless-stopped
