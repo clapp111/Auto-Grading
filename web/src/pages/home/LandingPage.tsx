@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -10,8 +10,7 @@ import {
 } from "lucide-react";
 import { useAuthStore } from "@/stores/authStore";
 import { authApi } from "@/api/auth";
-import LoginModal from "@/components/auth/LoginModal";
-import SignupModal from "@/components/auth/SignupModal";
+import { login } from "@/lib/keycloak";
 
 const FEATURES = [
   {
@@ -49,8 +48,6 @@ const STEPS = [
 ];
 
 export default function LandingPage() {
-  const [loginOpen, setLoginOpen] = useState(false);
-  const [signupOpen, setSignupOpen] = useState(false);
   const navigate = useNavigate();
   const token = useAuthStore((s) => s.token);
   const member = useAuthStore((s) => s.member);
@@ -89,9 +86,7 @@ export default function LandingPage() {
           </span>
           <button
             className="w-[74px] text-center text-[14.5px] text-[#71757e] font-medium py-[7px] rounded-[8px] hover:bg-[#f7f8fa] transition-colors"
-            onClick={() =>
-              token ? navigate("/dashboard") : setLoginOpen(true)
-            }
+            onClick={() => (token ? navigate("/dashboard") : void login())}
           >
             내 시험
           </button>
@@ -127,7 +122,7 @@ export default function LandingPage() {
           ) : (
             <button
               className="h-[44px] px-[18px] border border-[#e0e3e9] bg-white rounded-[11px] text-[#4b4f57] text-[14px] font-semibold hover:bg-[#f7f8fa] transition-colors"
-              onClick={() => setLoginOpen(true)}
+              onClick={() => void login()}
             >
               로그인
             </button>
@@ -155,7 +150,7 @@ export default function LandingPage() {
         <div className="flex items-center justify-center gap-3 mt-[34px]">
           <button
             className="h-[52px] px-[26px] bg-accent text-white text-[16px] font-bold rounded-[13px] shadow-[0_6px_18px_rgba(79,70,229,.3)] hover:opacity-90 transition-opacity"
-            onClick={() => setSignupOpen(true)}
+            onClick={() => void login()}
           >
             무료로 시작하기
           </button>
@@ -294,24 +289,6 @@ export default function LandingPage() {
         </div>
         <p className="text-[12.5px] text-[#aab0ba]">© 2026 Grading</p>
       </footer>
-
-      {/* ── 모달 ── */}
-      <LoginModal
-        open={loginOpen}
-        onClose={() => setLoginOpen(false)}
-        onSwitchToSignup={() => {
-          setLoginOpen(false);
-          setSignupOpen(true);
-        }}
-      />
-      <SignupModal
-        open={signupOpen}
-        onClose={() => setSignupOpen(false)}
-        onSwitchToLogin={() => {
-          setSignupOpen(false);
-          setLoginOpen(true);
-        }}
-      />
     </div>
   );
 }

@@ -12,12 +12,11 @@ import {
   Camera,
   Upload,
   RotateCcw,
-  Eye,
-  EyeOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/stores/authStore";
 import { authApi } from "@/api/auth";
+import { logout } from "@/lib/keycloak";
 import { useMyInvitations } from "@/hooks/exam/useInvitations";
 import { cn } from "@/lib/utils";
 import AvatarCropModal from "./AvatarCropModal";
@@ -44,7 +43,7 @@ const ROLE_OPTIONS = [
   { value: "TA", label: "TA" },
 ] as const;
 
-type Tab = "profile" | "password" | "plan" | "invitations";
+type Tab = "profile" | "plan" | "invitations";
 
 // pending photo: null = no change, { type:'upload', dataUrl } = new photo, { type:'reset' } = cleared
 type PendingPhoto =
@@ -55,19 +54,6 @@ const profileSchema = z.object({
   affiliationRole: z.enum(["PROFESSOR", "TEACHER", "TUTOR", "TA"] as const),
 });
 
-const passwordSchema = z
-  .object({
-    currentPassword: z.string().min(1, "현재 비밀번호를 입력하세요"),
-    newPassword: z.string().min(8, "비밀번호는 최소 8자 이상이어야 합니다"),
-    confirmPassword: z.string().min(1, "비밀번호 확인을 입력하세요"),
-  })
-  .refine((d) => d.newPassword === d.confirmPassword, {
-    message: "새 비밀번호가 일치하지 않습니다",
-    path: ["confirmPassword"],
-  });
-
-type PasswordForm = z.infer<typeof passwordSchema>;
-
 type ProfileForm = z.infer<typeof profileSchema>;
 
 export default function AccountPage() {
@@ -75,9 +61,6 @@ export default function AccountPage() {
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [cropFile, setCropFile] = useState<File | null>(null);
   const [pendingPhoto, setPendingPhoto] = useState<PendingPhoto>(null);
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
 
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -176,49 +159,13 @@ export default function AccountPage() {
     onError: () => toast.error("저장 중 오류가 발생했습니다."),
   });
 
-  const {
-    register: regPw,
-    handleSubmit: handlePwSubmit,
-    reset: resetPw,
-    watch: watchPw,
-    formState: { errors: pwErrors, isSubmitting: pwSubmitting },
-  } = useForm<PasswordForm>({ resolver: zodResolver(passwordSchema) });
-
-  const newPwValue = watchPw("newPassword", "");
-
-  const pwStrength = (() => {
-    const v = newPwValue;
-    let score = 0;
-    if (v.length >= 8) score++;
-    if (/[A-Z]/.test(v) || /[^a-zA-Z0-9]/.test(v)) score++;
-    if (v.length >= 12) score++;
-    if (score === 0) return null;
-    if (score === 1) return { label: "약함", color: "#ef4444", width: "33%" };
-    if (score === 2) return { label: "보통", color: "#f59e0b", width: "66%" };
-    return { label: "강함", color: "#16a86a", width: "100%" };
-  })();
-
-  const pwMutation = useMutation({
-    mutationFn: (data: PasswordForm) =>
-      authApi.updatePassword({
-        current_password: data.currentPassword,
-        new_password: data.newPassword,
-      }),
-    onSuccess: () => {
-      toast.success("비밀번호가 변경되었습니다.");
-      resetPw();
-    },
-    onError: () =>
-      toast.error("비밀번호 변경에 실패했습니다. 현재 비밀번호를 확인하세요."),
-  });
-
   const { invitations, accept, decline, respondingId } = useMyInvitations();
   // 소유자가 취소한 초대(CANCELED)는 목록에서 제외
   const visibleInvitations = invitations.filter((i) => i.status !== "CANCELED");
 
   const handleLogout = () => {
     clearAuth();
-    navigate("/");
+    void logout();
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -308,12 +255,6 @@ export default function AccountPage() {
               onClick={() => setTab("profile")}
             >
               프로필
-            </button>
-            <button
-              className={navCls("password")}
-              onClick={() => setTab("password")}
-            >
-              비밀번호
             </button>
             <button className={navCls("plan")} onClick={() => setTab("plan")}>
               요금제 / 사용량
@@ -483,138 +424,6 @@ export default function AccountPage() {
                       className="h-[44px] px-5 bg-accent text-white rounded-[11px] text-[14px] font-bold shadow-[0_4px_12px_rgba(79,70,229,.25)] disabled:opacity-50 transition-opacity"
                     >
                       {mutation.isPending ? "저장 중..." : "변경사항 저장"}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            {tab === "password" && (
-              <div className="max-w-[480px]">
-                <p className="text-[18px] font-extrabold text-[#15171d] tracking-[-0.02em] mb-[28px]">
-                  비밀번호 변경
-                </p>
-                <form
-                  onSubmit={handlePwSubmit((d) => pwMutation.mutate(d))}
-                  noValidate
-                >
-                  {/* 현재 비밀번호 */}
-                  <label className="block text-[13px] font-semibold text-[#3a3e46] mb-[7px]">
-                    현재 비밀번호
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showCurrent ? "text" : "password"}
-                      placeholder="현재 비밀번호 입력"
-                      autoComplete="current-password"
-                      {...regPw("currentPassword")}
-                      className={cn(
-                        inputCls(!!pwErrors.currentPassword),
-                        "pr-11",
-                      )}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowCurrent((p) => !p)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#aab0ba] hover:text-[#71757e] transition-colors"
-                    >
-                      {showCurrent ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
-                  </div>
-                  {pwErrors.currentPassword && (
-                    <p className="text-xs text-red-500 mt-1">
-                      {pwErrors.currentPassword.message}
-                    </p>
-                  )}
-
-                  {/* 새 비밀번호 */}
-                  <label className="block text-[13px] font-semibold text-[#3a3e46] mb-[7px] mt-4">
-                    새 비밀번호
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showNew ? "text" : "password"}
-                      placeholder="새 비밀번호 입력 (8자 이상)"
-                      autoComplete="new-password"
-                      {...regPw("newPassword")}
-                      className={cn(inputCls(!!pwErrors.newPassword), "pr-11")}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowNew((p) => !p)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#aab0ba] hover:text-[#71757e] transition-colors"
-                    >
-                      {showNew ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
-                  </div>
-                  {pwErrors.newPassword && (
-                    <p className="text-xs text-red-500 mt-1">
-                      {pwErrors.newPassword.message}
-                    </p>
-                  )}
-                  {pwStrength && (
-                    <div className="mt-2">
-                      <div className="h-[4px] rounded-full bg-[#eef0f3] overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: pwStrength.width,
-                            backgroundColor: pwStrength.color,
-                          }}
-                        />
-                      </div>
-                      <p
-                        className="text-[11.5px] font-semibold mt-1"
-                        style={{ color: pwStrength.color }}
-                      >
-                        {pwStrength.label}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* 새 비밀번호 확인 */}
-                  <label className="block text-[13px] font-semibold text-[#3a3e46] mb-[7px] mt-4">
-                    새 비밀번호 확인
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showConfirm ? "text" : "password"}
-                      placeholder="새 비밀번호 재입력"
-                      autoComplete="new-password"
-                      {...regPw("confirmPassword")}
-                      className={cn(
-                        inputCls(!!pwErrors.confirmPassword),
-                        "pr-11",
-                      )}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirm((p) => !p)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#aab0ba] hover:text-[#71757e] transition-colors"
-                    >
-                      {showConfirm ? <EyeOff size={17} /> : <Eye size={17} />}
-                    </button>
-                  </div>
-                  {pwErrors.confirmPassword && (
-                    <p className="text-xs text-red-500 mt-1">
-                      {pwErrors.confirmPassword.message}
-                    </p>
-                  )}
-
-                  <div className="flex justify-end gap-[10px] mt-[30px] pt-[20px] border-t border-[#f0f1f4]">
-                    <button
-                      type="button"
-                      onClick={() => resetPw()}
-                      className="h-[44px] px-[18px] border border-[#e0e3e9] bg-white rounded-[11px] text-[14px] text-[#4b4f57] font-semibold hover:bg-[#f7f8fa] transition-colors"
-                    >
-                      취소
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={pwSubmitting || pwMutation.isPending}
-                      className="h-[44px] px-5 bg-accent text-white rounded-[11px] text-[14px] font-bold shadow-[0_4px_12px_rgba(79,70,229,.25)] disabled:opacity-50 transition-opacity"
-                    >
-                      {pwMutation.isPending ? "변경 중..." : "비밀번호 변경"}
                     </button>
                   </div>
                 </form>
